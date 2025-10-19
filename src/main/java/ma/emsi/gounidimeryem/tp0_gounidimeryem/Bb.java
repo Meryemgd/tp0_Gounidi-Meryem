@@ -8,6 +8,9 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
 import java.io.Serializable;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -31,6 +34,11 @@ public class Bb implements Serializable {
 
     @Inject
     private FacesContext facesContext;
+
+    private static final DateTimeFormatter DATE_FORMATTER =
+        DateTimeFormatter.ofPattern("EEEE d MMMM uuuu", Locale.FRENCH);
+    private static final DateTimeFormatter TIME_FORMATTER =
+        DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH);
 
     public String getRoleSysteme() {
         if (roleSysteme == null) {
@@ -89,15 +97,18 @@ public class Bb implements Serializable {
             return null;
         }
 
+        String questionNettoyee = question.trim();
+
         StringBuilder responseBuilder = new StringBuilder("||");
         if (conversation.length() == 0) {
             responseBuilder.append(getRoleSysteme().toUpperCase(Locale.FRENCH)).append("\n");
             roleSystemeChangeable = false;
         }
-        responseBuilder.append(question.toLowerCase(Locale.FRENCH)).append("||");
+        responseBuilder.append(genererReponse(questionNettoyee));
+        responseBuilder.append("||");
 
         this.reponse = responseBuilder.toString();
-        appendConversation();
+        appendConversation(questionNettoyee);
         return null;
     }
 
@@ -110,12 +121,35 @@ public class Bb implements Serializable {
         return listeRolesSysteme;
     }
 
-    private void appendConversation() {
+    private void appendConversation(String questionTexte) {
         conversation.append("== Utilisateur:\n")
-                .append(question)
+                .append(questionTexte)
                 .append("\n== Serveur:\n")
                 .append(reponse)
                 .append("\n");
+    }
+
+    private String genererReponse(String questionTexte) {
+        String lower = questionTexte.toLowerCase(Locale.FRENCH);
+
+        if (lower.contains("date")) {
+            return "Nous sommes le " + DATE_FORMATTER.format(LocalDate.now());
+        }
+        if (lower.contains("heure")) {
+            return "Il est " + TIME_FORMATTER.format(LocalTime.now()) + ".";
+        }
+        if (lower.contains("bonjour") || lower.contains("salut")) {
+            return "Bonjour ! Comment puis-je vous aider aujourd'hui ?";
+        }
+        if (lower.contains("merci")) {
+            return "Avec plaisir ! N'hésitez pas si vous avez d'autres questions.";
+        }
+        if (lower.matches(".*\\bcombien\\b.*\\bmot\\b.*")) {
+            int words = questionTexte.split("\\s+").length;
+            return "Je compte " + words + " mot" + (words > 1 ? "s" : "") + " dans votre question.";
+        }
+
+        return "Je reformule : " + questionTexte.toLowerCase(Locale.FRENCH);
     }
 
     private void ensureRolesInitialised() {
